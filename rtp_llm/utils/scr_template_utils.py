@@ -65,9 +65,20 @@ get_template_lifecycle().register(
 
 
 class _BackendVisitorTemplateHook:
-    def __init__(self, visitor: Any, py_env_configs: Any) -> None:
+    def __init__(self, visitor: Any, py_env_configs: Any, world_info=None) -> None:
         self.visitor = visitor
         self.configs = py_env_configs
+        self.template_world = None
+        from rtp_llm.utils import scr_vip
+
+        if scr_vip.enabled(self.configs.parallelism_config):
+            from rtp_llm.distribute.distributed_server import get_frontend_world_info
+
+            self.template_world = world_info or get_frontend_world_info(
+                self.configs.server_config,
+                self.configs.distribute_config,
+                self.configs.parallelism_config,
+            )
 
     def restore_fixup(self, context: RestoreContext) -> None:
         from rtp_llm.distribute.distributed_server import (
@@ -75,13 +86,13 @@ class _BackendVisitorTemplateHook:
             get_world_info,
         )
 
-        current = get_world_info(
+        current = self.template_world or get_world_info(
             self.configs.server_config,
             self.configs.distribute_config,
             self.configs.parallelism_config,
         )
         world_info = context.resolve_world_info(
-            current, self.configs.parallelism_config
+            current, self.configs.parallelism_config, self.configs.distribute_config
         )
         self.visitor.update_addresses(
             get_dp_addrs_from_world_info(world_info, self.configs.parallelism_config)
@@ -89,11 +100,13 @@ class _BackendVisitorTemplateHook:
         self.visitor.source_ip = context.pod_ip
 
 
-def register_backend_visitor_template_hook(visitor: Any, py_env_configs: Any) -> None:
+def register_backend_visitor_template_hook(
+    visitor: Any, py_env_configs: Any, world_info=None
+) -> None:
     lifecycle = get_template_lifecycle()
     lifecycle.register_fixup(
         f"backend-visitor:{id(visitor)}",
-        _BackendVisitorTemplateHook(visitor, py_env_configs),
+        _BackendVisitorTemplateHook(visitor, py_env_configs, world_info),
     )
 
 

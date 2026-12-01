@@ -844,11 +844,11 @@ def create_backend_rpc_server_visitor(
     from rtp_llm.config.engine_config import EngineConfig
     from rtp_llm.distribute.distributed_server import (
         get_dp_addrs_from_world_info,
-        get_world_info,
+        get_frontend_world_info,
     )
 
     engine_config = EngineConfig.create(py_env_configs, nccl_comm_config=None)
-    world_info = get_world_info(
+    world_info = get_frontend_world_info(
         server_config=py_env_configs.server_config,
         distribute_config=py_env_configs.distribute_config,
         parallelism_config=py_env_configs.parallelism_config,
